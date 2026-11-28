@@ -6,8 +6,8 @@
       "type": "space",
       "description": "Private Streamplace records stored on the user's PDS.",
       "key": "literal:self",
-      "name": "Streamplace private data",
-      "name:lang": {
+      "title": "Streamplace private data",
+      "title:lang": {
         "en": "Streamplace private data"
       },
       "collections": ["place.stream.multistream.target"]

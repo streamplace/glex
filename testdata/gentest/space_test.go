@@ -11,6 +11,11 @@ import (
 	"github.com/streamplace/glex/testdata/gentest/comatproto"
 )
 
+const (
+	spaceRef       = "at:space/did:plc:abc123/place.stream.personal/self"
+	spaceRecordURI = spaceRef + "/did:plc:abc123/place.stream.multistream.target/1"
+)
+
 // recordingClient implements glex.LexClient and records the call, filling the
 // out pointer with a canned response.
 type recordingClient struct {
@@ -51,7 +56,7 @@ func TestSpaceEndpoints(t *testing.T) {
 		},
 	}
 	createClient := &recordingClient{
-		resp: map[string]any{"uri": "at://did:plc:abc123/space/place.stream.personal/self"},
+		resp: map[string]any{"uri": spaceRef},
 	}
 	out, err := comatproto.SpaceCreateSpace(ctx, createClient, createIn)
 	if err != nil {
@@ -66,7 +71,7 @@ func TestSpaceEndpoints(t *testing.T) {
 	if createClient.params != nil {
 		t.Errorf("createSpace params: %v", createClient.params)
 	}
-	if out.Uri != "at://did:plc:abc123/space/place.stream.personal/self" {
+	if out.Uri != spaceRef {
 		t.Errorf("createSpace output: %#v", out)
 	}
 
@@ -85,7 +90,7 @@ func TestSpaceEndpoints(t *testing.T) {
 
 	putClient := &recordingClient{
 		resp: map[string]any{
-			"uri": "at://did:plc:abc123/space/place.stream.personal/self/did:plc:abc123/place.stream.multistream.target/1",
+			"uri": spaceRecordURI,
 			"cid": "bafyreib2rxk3rh6kzwq",
 		},
 	}
@@ -94,7 +99,7 @@ func TestSpaceEndpoints(t *testing.T) {
 		t.Fatal(err)
 	}
 	putOut, err := comatproto.SpacePutRecord(ctx, putClient, &comatproto.SpacePutRecord_Input{
-		Space:      "at://did:plc:abc123/space/place.stream.personal/self",
+		Space:      spaceRef,
 		Repo:       "did:plc:abc123",
 		Collection: "place.stream.multistream.target",
 		Rkey:       "1",
@@ -106,13 +111,13 @@ func TestSpaceEndpoints(t *testing.T) {
 	if putClient.endpoint != "com.atproto.space.putRecord" || putClient.method != glex.Procedure {
 		t.Errorf("putRecord call: method=%q endpoint=%q", putClient.method, putClient.endpoint)
 	}
-	if putOut.Cid != "bafyreib2rxk3rh6kzwq" {
+	if putOut.Uri != spaceRecordURI || putOut.Cid != "bafyreib2rxk3rh6kzwq" {
 		t.Errorf("putRecord output: %#v", putOut)
 	}
 
 	delClient := &recordingClient{}
 	delOut, err := comatproto.SpaceDeleteRecord(ctx, delClient, &comatproto.SpaceDeleteRecord_Input{
-		Space:      "at://did:plc:abc123/space/place.stream.personal/self",
+		Space:      spaceRef,
 		Repo:       "did:plc:abc123",
 		Collection: "place.stream.multistream.target",
 		Rkey:       "1",
@@ -139,7 +144,7 @@ func TestSpaceRecordCBOR(t *testing.T) {
 		Bytes:    raw,
 	}}
 	in := &comatproto.SpacePutRecord_Input{
-		Space:      "at://did:plc:abc123/space/place.stream.personal/self",
+		Space:      spaceRef,
 		Repo:       "did:plc:abc123",
 		Collection: "place.stream.multistream.target",
 		Rkey:       "1",

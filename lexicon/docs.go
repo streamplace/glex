@@ -4,9 +4,8 @@ Package lexicon parses and validates AT Protocol Lexicon schema documents.
 This package is derived from github.com/bluesky-social/indigo/atproto/lexicon
 (MIT licensed; originally by the Bluesky Social PBC indigo authors), targeting
 the permissioned-data (spaces) language from bluesky-social/proposals 0016.
-glex vendors it so the parser used by the generator can accept `space`
-definitions and `space` permissions without depending on an unreleased indigo
-branch, and so downstream users can share the exact parser glex uses.
+glex vendors it so downstream users can share the exact parser glex uses
+without depending on a newer indigo toolchain.
 
 Upstream sources for this copy:
 
@@ -18,9 +17,8 @@ Upstream sources for this copy:
 
 Divergences from upstream indigo:
 
-  - `space` schema definitions and the `space-ref` string format are accepted.
-  - Permission definitions carry the space-specific parameters `spaceType`,
-    `authority`, `skey`, and `manage`, and validate them.
+  - `at-uri` accepts space references and complete space record URIs, in
+    addition to public `at://` URIs. `space-ref` accepts only space references.
   - The networked resolver (`ResolveLexiconData`, `ResolvingCatalog`) is not
     included; glex install has its own proof-verifying resolver.
 */

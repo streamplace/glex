@@ -107,11 +107,16 @@ the installers own their formatting.
 glex parses the [permissioned-data proposal (0016)][spaces] lexicon
 additions:
 
-- `"type": "space"` declarations, including `key`, `name`, `name:lang`, and
-  `collections`;
-- the `space-ref` string format; and
+- `"type": "space"` declarations, including `key`, optional `title` and
+  `title:lang`, and `collections`;
+- `at:space/{spaceDid}/{spaceType}/{skey}` references (`space-ref` or `at-uri`)
+  and full record addresses with `/{authorDid}/{collection}/{rkey}` appended
+  (`at-uri` only); and
 - `"resource": "space"` permissions, including `spaceType`, `authority`,
   `skey`, `collection`, `action`, and `manage`.
+
+The draft `at://{spaceDid}/space/...` spelling is no longer accepted. Public
+`at://` URIs remain valid under `at-uri`.
 
 Space declarations and permission sets are authorization metadata, not data
 records, so `glex build` validates them and emits no Go types — the same
@@ -121,9 +126,9 @@ generate ordinary Go bindings. `glex install` follows space declarations and
 space permissions when resolving dependencies.
 
 The parser is `github.com/streamplace/glex/lexicon`, a copy of indigo's
-`atproto/lexicon` targeted at the spaces alpha (see the package docs for the
-exact divergences and lineage). It is exported so consumers that parse the same
-lexicon files can use one parser.
+`atproto/lexicon` (see the package docs for exact divergences and lineage).
+It is exported so consumers that parse the same lexicon files can use one
+parser.
 
 The `com.atproto.space.*` alpha lexicons are not published under
 `_lexicon.atproto.com` yet; until they are, vendor their JSON files directly

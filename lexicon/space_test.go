@@ -14,8 +14,8 @@ const spaceDeclarationJSON = `{
       "type": "space",
       "description": "Private Streamplace records stored on the user's PDS.",
       "key": "literal:self",
-      "name": "Streamplace private data",
-      "name:lang": {"en": "Streamplace private data"},
+      "title": "Streamplace private data",
+      "title:lang": {"en": "Streamplace private data"},
       "collections": ["place.stream.multistream.target"]
     }
   }
@@ -70,11 +70,11 @@ func TestSpaceDeclarationRoundTrip(t *testing.T) {
 	if space.Key != "literal:self" {
 		t.Errorf("key: got %q", space.Key)
 	}
-	if space.Name != "Streamplace private data" {
-		t.Errorf("name: got %q", space.Name)
+	if space.Title == nil || *space.Title != "Streamplace private data" {
+		t.Errorf("title: got %+v", space)
 	}
-	if got := space.NameLang["en"]; got != "Streamplace private data" {
-		t.Errorf("name:lang[en]: got %q", got)
+	if got := space.TitleLang["en"]; got != "Streamplace private data" {
+		t.Errorf("title:lang[en]: got %q", got)
 	}
 	if !reflect.DeepEqual(space.Collections, []string{"place.stream.multistream.target"}) {
 		t.Errorf("collections: got %v", space.Collections)
@@ -98,7 +98,7 @@ func TestSpaceDeclarationRoundTrip(t *testing.T) {
 		t.Errorf("space def changed across round trip:\n got %#v\nwant %#v", back.Defs["main"], sf.Defs["main"])
 	}
 
-	// The raw JSON must still carry every field, including name:lang.
+	// The raw JSON must still carry every field, including title:lang.
 	var raw struct {
 		Defs map[string]map[string]any `json:"defs"`
 	}
@@ -106,11 +106,11 @@ func TestSpaceDeclarationRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	main := raw.Defs["main"]
-	if main["key"] != "literal:self" || main["name"] != "Streamplace private data" {
+	if main["key"] != "literal:self" || main["title"] != "Streamplace private data" {
 		t.Errorf("raw round trip lost space fields: %v", main)
 	}
-	if langs, ok := main["name:lang"].(map[string]any); !ok || langs["en"] == nil {
-		t.Errorf("raw round trip lost name:lang: %v", main["name:lang"])
+	if langs, ok := main["title:lang"].(map[string]any); !ok || langs["en"] == nil {
+		t.Errorf("raw round trip lost title:lang: %v", main["title:lang"])
 	}
 }
 
@@ -178,13 +178,17 @@ func TestSpacePermissionRoundTrip(t *testing.T) {
 }
 
 func TestSpaceDefinitionValidation(t *testing.T) {
+	parseSchema(t, `{"lexicon":1,"id":"com.example.space","defs":{"main":{"type":"space","key":"tid","collections":["com.example.record"]}}}`)
+
 	cases := []struct {
 		name string
 		doc  string
 	}{
-		{"wildcard collection", `{"lexicon":1,"id":"com.example.space","defs":{"main":{"type":"space","key":"tid","name":"x","collections":["*"]}}}`},
-		{"missing key", `{"lexicon":1,"id":"com.example.space","defs":{"main":{"type":"space","name":"x","collections":[]}}}`},
-		{"bad collection", `{"lexicon":1,"id":"com.example.space","defs":{"main":{"type":"space","key":"tid","name":"x","collections":["not an nsid"]}}}`},
+		{"wildcard collection", `{"lexicon":1,"id":"com.example.space","defs":{"main":{"type":"space","key":"tid","collections":["*"]}}}`},
+		{"missing key", `{"lexicon":1,"id":"com.example.space","defs":{"main":{"type":"space","collections":[]}}}`},
+		{"bad collection", `{"lexicon":1,"id":"com.example.space","defs":{"main":{"type":"space","key":"tid","collections":["not an nsid"]}}}`},
+		{"empty title", `{"lexicon":1,"id":"com.example.space","defs":{"main":{"type":"space","key":"tid","title":"","collections":[]}}}`},
+		{"empty localized title", `{"lexicon":1,"id":"com.example.space","defs":{"main":{"type":"space","key":"tid","title:lang":{"en":""},"collections":[]}}}`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -247,19 +251,8 @@ func TestSpacePermissionValidation(t *testing.T) {
 }
 
 func TestSpaceRefFormat(t *testing.T) {
-	format := "space-ref"
-	valid := SchemaString{Type: "string", Format: &format}
 	validDoc := `{"lexicon":1,"id":"com.example.spaceCall","defs":{"main":{"type":"procedure","input":{"encoding":"application/json","schema":{"type":"object","required":["space"],"properties":{"space":{"type":"string","format":"space-ref"}}}}}}}`
 	parseSchema(t, validDoc)
-	if err := valid.Validate("at://did:plc:abc123/space/com.example.space/self", 0); err != nil {
-		t.Fatalf("valid space-ref rejected: %v", err)
-	}
-	if err := valid.Validate("at://did:plc:abc123/com.example.space/self", 0); err == nil {
-		t.Fatal("space-ref without /space/ segment accepted")
-	}
-	if err := valid.Validate("at://not-a-did/space/com.example.space/self", 0); err == nil {
-		t.Fatal("space-ref with non-DID authority accepted")
-	}
 
 	invalidDoc := `{"lexicon":1,"id":"com.example.spaceCall","defs":{"main":{"type":"procedure","input":{"encoding":"application/json","schema":{"type":"object","properties":{"space":{"type":"string","format":"space-ref!"}}}}}}}`
 	var sf SchemaFile
@@ -271,5 +264,51 @@ func TestSpaceRefFormat(t *testing.T) {
 	}
 	if err := sf.CheckSchema(); err == nil {
 		t.Fatal("unknown format accepted")
+	}
+}
+
+func TestSpaceURIFormats(t *testing.T) {
+	const ref = "at:space/did:plc:abc123/com.example.space/self"
+	const repo = ref + "/did:web:example.com"
+	const collection = repo + "/com.example.record"
+	const record = collection + "/rkey"
+
+	tests := []struct {
+		name     string
+		value    string
+		spaceRef bool
+		atURI    bool
+	}{
+		{"space", ref, true, true},
+		{"space record", record, false, true},
+		{"public record", "at://alice.example/com.example.record/rkey", false, true},
+		{"draft space syntax", "at://did:plc:abc123/space/com.example.space/self", false, false},
+		{"space repo", repo, false, false},
+		{"space collection", collection, false, false},
+		{"authority handle", "at:space/alice.example/com.example.space/self", false, false},
+		{"author handle", ref + "/alice.example/com.example.record/rkey", false, false},
+		{"invalid space type", "at:space/did:plc:abc123/invalid/self", false, false},
+		{"invalid space key", "at:space/did:plc:abc123/com.example.space/..", false, false},
+		{"invalid collection", repo + "/invalid/rkey", false, false},
+		{"invalid record key", collection + "/.", false, false},
+		{"trailing slash", record + "/", false, false},
+		{"query", ref + "?key=value", false, false},
+		{"fragment", record + "#fragment", false, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, format := range []struct {
+				name  string
+				valid bool
+			}{
+				{"space-ref", tc.spaceRef},
+				{"at-uri", tc.atURI},
+			} {
+				s := SchemaString{Type: "string", Format: &format.name}
+				if err := s.Validate(tc.value, 0); (err == nil) != format.valid {
+					t.Errorf("%s %q: valid = %t, want %t (error: %v)", format.name, tc.value, err == nil, format.valid, err)
+				}
+			}
+		})
 	}
 }

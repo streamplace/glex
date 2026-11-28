@@ -34,7 +34,7 @@ func TestSpaceDefinitionRefs(t *testing.T) {
 	    "main": {
 	      "type": "space",
 	      "key": "literal:self",
-	      "name": "Streamplace private data",
+	      "title": "Streamplace private data",
 	      "collections": ["place.stream.multistream.target", "place.stream.video"]
 	    }
 	  }
